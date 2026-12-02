@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arch Spoofer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="arm-token" content="{{TOKEN}}">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' rx='3' transform='rotate(15 16 16)' fill='%237c9cff'/%3E%3C/svg%3E">
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="22" height="22"><rect x="6" y="6" width="20" height="20" rx="3" transform="rotate(15 16 16)" fill="currentColor"/><path d="M12 17l3 3 6-7" stroke="#0b0d10" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>Arch Spoofer</b><small>v{{VERSION}}</small></div>
+  </div>
+  <nav>
+    <button data-view="migrate" class="active">Migrate</button>
+    <button data-view="creds">Credentials</button>
+    <button data-view="history">History</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+  <div class="studio-pill" id="studioPill"><i></i><span>Studio disconnected</span></div>
+  <div class="credits">by <b>@archyyvv</b></div>
+</aside>
+
+<main>
+  <div class="card warn-banner hidden" id="portWarn"></div>
+  <!-- ============================== MIGRATE -->
+  <section id="view-migrate" class="view active">
+    <header class="top">
+      <h1>Migrate assets</h1>
+      <p class="muted">Open a place or scan Studio, resolve owners, and republish into your destination account or group.</p>
+    </header>
+
+    <div class="sources">
+      <div class="card source" id="dropZone">
+        <div class="source-head"><span class="tag">File</span><h3>.rbxl / .rbxlx</h3></div>
+        <p class="muted">Drop the file here or pick it. A fresh copy is exported; the original is never touched.</p>
+        <div class="row">
+          <button class="btn primary" id="btnOpen">Open file…</button>
+          <input id="pathInput" class="input grow" placeholder="or paste the path: C:\Users\…\Place.rbxl">
+          <button class="btn" id="btnOpenPath">Open</button>
+        </div>
+      </div>
+      <div class="card source">
+        <div class="source-head"><span class="tag">Studio</span><h3 id="studioTitle">Place open in Studio</h3></div>
+        <p class="muted" id="studioHint">Install the plugin from Settings and press “Connect” on the Plugins toolbar.</p>
+        <div class="row">
+          <button class="btn primary" id="btnStudioScan" disabled>Scan Studio</button>
+          <button class="btn" id="btnStudioApply" disabled title="Resend every new ID to the plugin">Re-apply IDs</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="projectPanel" class="hidden">
+      <div class="card project">
+        <div class="project-head">
+          <div>
+            <div class="eyebrow" id="projFormat"></div>
+            <h2 id="projName"></h2>
+            <div class="muted small" id="projMeta"></div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btnRescan">Re-scan</button>
+            <button class="btn" id="btnResolve">Resolve</button>
+            <button class="btn primary" id="btnMigrate">Migrate authorized</button>
+            <button class="btn ghost hidden" id="btnPause">Pause</button>
+            <button class="btn ghost danger hidden" id="btnCancel">Cancel</button>
+          </div>
+        </div>
+        <div class="progress"><div id="bar"></div></div>
+        <div class="progress-text"><span id="phaseText">Ready</span><span id="countText"></span></div>
+        <div class="export-row">
+          <button class="btn accent" id="btnExport" disabled>Export project…</button>
+          <button class="btn" id="btnExportDefault" disabled>Save next to the original</button>
+          <a class="btn ghost" id="btnMapping" href="#">Download mapping.json</a>
+          <span class="muted small" id="exportMsg"></span>
+        </div>
+      </div>
+
+      <div class="filters" id="filters"></div>
+      <div class="card table-card">
+        <table class="grid">
+          <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Owner</th><th class="num">Uses</th><th>Status</th><th>New ID</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty muted" id="emptyRows">No IDs. Try “Re-scan” or review the scan options in Settings.</div>
+      </div>
+
+      <details class="card log" open>
+        <summary>Log</summary>
+        <div id="log"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============================== CREDENTIALS -->
+  <section id="view-creds" class="view">
+    <header class="top">
+      <h1>Credentials</h1>
+      <p class="muted">Open Cloud API keys only. They are stored encrypted with Windows DPAPI and never leave this PC except to apis.roblox.com.</p>
+    </header>
+
+    <div class="card">
+      <h3>Destination <span class="muted small">— where animations are published</span></h3>
+      <div class="cred" id="destCred"></div>
+    </div>
+
+    <div class="card">
+      <div class="row between">
+        <h3>Authorized sources <span class="muted small">— your other accounts/groups that own the assets</span></h3>
+        <button class="btn" id="btnAddSource">+ Add source</button>
+      </div>
+      <div id="sources"></div>
+      <p class="muted small">Only assets whose owner matches a source are migrated. Roblox validates access on every download.</p>
+    </div>
+
+    <div class="row end"><span class="muted small" id="credMsg"></span><button class="btn primary" id="btnSaveCreds">Save</button></div>
+
+    <details class="card help">
+      <summary>How to create the API keys</summary>
+      <ol>
+        <li>Open <b>create.roblox.com → Dashboard → Credentials → API Keys</b> with the owner account (or a member with group permissions).</li>
+        <li><b>Create API Key</b> → under <i>Access Permissions</i> add <b>Assets API</b> with <code>read</code> and <code>write</code>.</li>
+        <li>To download from a source, also add <b>Legacy Assets</b> → <code>legacy-asset:manage</code>.</li>
+        <li>For a group, create the key from the group tab (a group key).</li>
+        <li>Under <i>Accepted IP Addresses</i> enter your IP or <code>0.0.0.0/0</code>. Save and paste the key here; use <b>Verify</b>.</li>
+      </ol>
+      <p class="muted small">A single user key with both permissions can act as destination and source if both are the same account.</p>
+    </details>
+  </section>
+
+  <!-- ============================== HISTORY -->
+  <section id="view-history" class="view">
+    <header class="top row between">
+      <div><h1>History</h1><p class="muted">Every migration is recorded. An ID already migrated to the same destination is reused without re-uploading.</p></div>
+      <div class="row"><a class="btn" id="btnCSV" href="#">Export CSV</a><button class="btn ghost danger" id="btnClearHist">Clear</button></div>
+    </header>
+    <div class="card table-card">
+      <table class="grid">
+        <thead><tr><th>Date</th><th>Type</th><th>Name</th><th>Original ID</th><th>New ID</th><th>Source</th><th>Destination</th><th>Project</th></tr></thead>
+        <tbody id="histRows"></tbody>
+      </table>
+      <div class="empty muted hidden" id="histEmpty">No migrations yet.</div>
+    </div>
+  </section>
+
+  <!-- ============================== SETTINGS -->
+  <section id="view-settings" class="view">
+    <header class="top"><h1>Settings</h1></header>
+    <div class="cols">
+      <div class="card">
+        <h3>Roblox Studio plugin</h3>
+        <p class="muted small">Scans the open place and replaces IDs live (with Undo support). Studio will ask permission for HTTP requests to <code>127.0.0.1</code> and for script injection.</p>
+        <div class="row"><button class="btn primary" id="btnInstallPlugin">Install plugin</button><a class="btn" id="btnPluginFile" href="#">Download .rbxmx</a></div>
+        <p class="muted small" id="pluginMsg"></p>
+      </div>
+      <div class="card">
+        <h3>Asset types</h3>
+        <label class="check"><input type="checkbox" data-kind="Animation"> Animations</label>
+        <label class="check"><input type="checkbox" data-kind="Audio"> Audio <span class="muted small">(requires a verified account; Roblox monthly quota)</span></label>
+      </div>
+      <div class="card">
+        <h3>What to scan</h3>
+        <label class="check"><input type="checkbox" data-scan="animations"> Animation.AnimationId</label>
+        <label class="check"><input type="checkbox" data-scan="sounds"> Sound.SoundId</label>
+        <label class="check"><input type="checkbox" data-scan="scripts"> Scripts (Source)</label>
+        <label class="check"><input type="checkbox" data-scan="stringValues"> StringValue</label>
+        <label class="check"><input type="checkbox" data-scan="numberValues"> NumberValue / IntValue</label>
+        <label class="check"><input type="checkbox" data-scan="aggressive"> Aggressive mode in text <span class="muted small">(every 7–15 digit number, like the original)</span></label>
+      </div>
+      <div class="card">
+        <h3>Processing</h3>
+        <label class="field">Parallel uploads <input class="input" type="number" min="1" max="16" id="optConc"></label>
+        <label class="field">Starts per minute <input class="input" type="number" min="1" max="600" id="optRate"></label>
+        <label class="check"><input type="checkbox" id="optPublic"> Use public metadata to identify the owner</label>
+        <label class="check"><input type="checkbox" id="optFallback"> If the owner is unknown, authorize when a source can download it</label>
+        <label class="check"><input type="checkbox" id="optReuse"> Reuse migrations from history (no duplicates)</label>
+        <label class="field">Local port <input class="input" type="number" min="1024" max="49151" id="optPort"></label>
+        <p class="muted small">Changing the port requires restarting the app and reinstalling the plugin.</p>
+      </div>
+    </div>
+    <div class="row end"><span class="muted small" id="setMsg"></span><button class="btn primary" id="btnSaveSettings">Save</button></div>
+    <p class="muted small">Data: <code id="dataDir"></code></p>
+  </section>
+</main>
+
+<div class="toast hidden" id="toast"></div>
+<script src="/assets/app.js"></script>
+</body>
+</html>
